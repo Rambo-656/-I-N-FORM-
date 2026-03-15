@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FormFill AI – Điền form tự động</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0e14;
+  --card: #131520;
+  --card2: #181b28;
+  --border: #252836;
+  --accent: #4f8ef7;
+  --accent2: #3a7de8;
+  --accent-glow: rgba(79,142,247,0.15);
+  --green: #34d399;
+  --red: #f87171;
+  --yellow: #fbbf24;
+  --text: #e8eaf2;
+  --muted: #6b7394;
+  --r: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* BG decoration */
+body::after {
+  content: '';
+  position: fixed;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(79,142,247,0.06) 0%, transparent 70%);
+  top: -200px; right: -200px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* HEADER */
+header {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(12,14,20,0.9);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), #7c3aed);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.logo-text {
+  font-family: 'Playfair Display', serif;
+  font-size: 18px; font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.logo-text span { color: var(--accent); }
+.v-badge {
+  font-size: 10px; font-weight: 600;
+  background: var(--accent-glow);
+  color: var(--accent);
+  border: 1px solid rgba(79,142,247,0.3);
+  padding: 3px 8px; border-radius: 20px;
+}
+
+/* MAIN */
+main {
+  position: relative; z-index: 1;
+  max-width: 680px; margin: 0 auto;
+  padding: 20px 14px 80px;
+}
+
+/* TABS */
+.tab-bar {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 4px;
+  margin-bottom: 20px;
+}
+.tab-btn {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 3px; padding: 8px 4px;
+  border: none; border-radius: 9px;
+  cursor: pointer; transition: all 0.2s;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 10px; font-weight: 500;
+  color: var(--muted); background: transparent;
+}
+.tab-btn .ti { font-size: 18px; }
+.tab-btn.active {
+  background: var(--accent);
+  color: #fff; font-weight: 600;
+}
+.tab-btn:hover:not(.active) { background: var(--card2); color: var(--text); }
+
+/* PANELS */
+.panel { display: none; animation: fadeIn 0.2s ease; }
+.panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* CARDS */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+  margin-bottom: 14px;
+}
+.card-title {
+  display: flex; align-items: center; gap: 8px;
+  font-family: 'Playfair Display', serif;
+  font-size: 15px; font-weight: 600;
+  margin-bottom: 16px;
+}
+.ct-icon {
+  width: 30px; height: 30px;
+  background: var(--accent-glow);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+}
+
+/* FORM */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field.span2 { grid-column: 1/-1; }
+label {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.8px;
+  color: var(--muted);
+}
+input, select, textarea {
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 12px;
+  color: var(--text);
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 13px; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+}
+input:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+select option { background: var(--card2); }
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 18px; border-radius: 9px; border: none;
+  cursor: pointer; font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 13px; font-weight: 600; transition: all 0.2s;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent); color: #fff;
+}
+.btn-primary:hover { background: var(--accent2); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(79,142,247,0.3); }
+.btn-outline {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-ghost { background: var(--card2); color: var(--muted); padding: 8px 10px; }
+.btn-ghost:hover { color: var(--red); }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+
+/* PROFILE ITEMS */
+.p-list { display: flex; flex-direction: column; gap: 8px; }
+.p-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px;
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 10px; cursor: pointer; transition: all 0.2s;
+}
+.p-item:hover, .p-item.sel {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+}
+.p-av {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #7c3aed);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 15px; color: #fff; flex-shrink: 0;
+}
+.p-name { font-weight: 600; font-size: 14px; }
+.p-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.p-acts { margin-left: auto; display: flex; gap: 4px; }
+
+/* TAGS */
+.tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 8px; border-radius: 20px;
+  font-size: 10px; font-weight: 700;
+}
+.tag-blue { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(79,142,247,0.2); }
+.tag-green { background: rgba(52,211,153,0.1); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+.tag-yellow { background: rgba(251,191,36,0.1); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+
+/* MAP TABLE */
+.m-table { width: 100%; border-collapse: collapse; }
+.m-table th {
+  text-align: left; padding: 8px 10px;
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.7px;
+  color: var(--muted); border-bottom: 1px solid var(--border);
+}
+.m-table td { padding: 9px 10px; border-bottom: 1px solid rgba(37,40,54,0.5); font-size: 13px; }
+.m-table tr:last-child td { border-bottom: none; }
+.val-ok { color: var(--green); font-weight: 500; }
+.val-no { color: var(--muted); font-style: italic; }
+
+/* SUCCESS BOX */
+.success-box {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px;
+  background: rgba(52,211,153,0.07);
+  border: 1px solid rgba(52,211,153,0.2);
+  border-radius: 10px;
+}
+
+/* EXPORT GRID */
+.exp-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.exp-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 18px 8px;
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 10px; cursor: pointer; transition: all 0.2s;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 12px; font-weight: 600; color: var(--text);
+}
+.exp-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+.exp-btn span:first-child { font-size: 26px; }
+
+/* PREVIEW */
+#prev-box {
+  background: var(--card2); border-radius: 10px; padding: 16px;
+  max-height: 340px; overflow-y: auto;
+}
+.pr { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(37,40,54,0.6); }
+.pr:last-child { border-bottom: none; }
+.pr-k { color: var(--muted); width: 170px; flex-shrink: 0; font-size: 11px; padding-top: 1px; }
+.pr-v { font-weight: 500; font-size: 13px; }
+
+/* EMPTY */
+.empty { text-align: center; padding: 32px 16px; color: var(--muted); }
+.empty-ico { font-size: 40px; margin-bottom: 10px; }
+
+/* DIVIDER */
+.div { height: 1px; background: var(--border); margin: 14px 0; }
+
+/* INFO */
+.info {
+  background: var(--accent-glow);
+  border: 1px solid rgba(79,142,247,0.2);
+  border-radius: 8px; padding: 10px 14px;
+  font-size: 12px; color: var(--accent); line-height: 1.6;
+  margin-bottom: 14px;
+}
+
+/* TOAST */
+#toast { position: fixed; bottom: 20px; right: 16px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+.t-item {
+  background: var(--card); border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px; padding: 10px 14px;
+  font-size: 13px; font-weight: 500;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  animation: tIn 0.25s ease; max-width: 280px;
+}
+@keyframes tIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+@media(max-width:480px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .exp-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📄</div>
+    <div class="logo-text">Form<span>Fill</span> AI</div>
+  </div>
+  <span class="v-badge">v3.0</span>
+</header>
+
+<main>
+  <!-- TAB BAR -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="goTab('profile')">
+      <span class="ti">👤</span>Hồ Sơ
+    </button>
+    <button class="tab-btn" onclick="goTab('fill')">
+      <span class="ti">📝</span>Điền Form
+    </button>
+    <button class="tab-btn" onclick="goTab('export')">
+      <span class="ti">📤</span>Xuất File
+    </button>
+    <button class="tab-btn" onclick="goTab('guide')">
+      <span class="ti">💡</span>Hướng Dẫn
+    </button>
+  </div>
+
+  <!-- ===== PROFILE ===== -->
+  <div id="tab-profile" class="panel active">
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">✏️</div>Tạo hồ sơ cá nhân</div>
+      <div class="grid2">
+        <div class="field">
+          <label>Họ và tên *</label>
+          <input id="f-name" placeholder="Nguyễn Văn A">
+        </div>
+        <div class="field">
+          <label>Số CCCD / CMND *</label>
+          <input id="f-cccd" placeholder="012345678901">
+        </div>
+        <div class="field">
+          <label>Ngày sinh</label>
+          <input type="date" id="f-dob">
+        </div>
+        <div class="field">
+          <label>Giới tính</label>
+          <select id="f-gender">
+            <option value="">-- Chọn --</option>
+            <option>Nam</option>
+            <option>Nữ</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Quốc tịch</label>
+          <input id="f-nation" value="Việt Nam">
+        </div>
+        <div class="field">
+          <label>Dân tộc</label>
+          <input id="f-ethnic" placeholder="Kinh">
+        </div>
+        <div class="field">
+          <label>Nơi sinh</label>
+          <input id="f-pob" placeholder="Hà Nội">
+        </div>
+        <div class="field">
+          <label>Số điện thoại</label>
+          <input id="f-phone" placeholder="0901234567">
+        </div>
+        <div class="field span2">
+          <label>Địa chỉ thường trú</label>
+          <input id="f-addr" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP">
+        </div>
+        <div class="field">
+          <label>Ngày cấp CCCD</label>
+          <input type="date" id="f-idate">
+        </div>
+        <div class="field">
+          <label>Nơi cấp</label>
+          <input id="f-iplace" placeholder="Cục CS QLHC về TTXH">
+        </div>
+        <div class="field">
+          <label>Nghề nghiệp</label>
+          <input id="f-job" placeholder="Kỹ sư phần mềm">
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="f-email" placeholder="email@example.com">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="saveProfile()">💾 Lưu hồ sơ</button>
+        <button class="btn btn-outline" onclick="clearForm()">🗑 Xoá trắng</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">👥</div>Hồ sơ đã lưu</div>
+      <div id="p-list" class="p-list"></div>
+    </div>
+  </div>
+
+  <!-- ===== FILL ===== -->
+  <div id="tab-fill" class="panel">
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">👤</div>Chọn hồ sơ</div>
+      <div id="fill-list" class="p-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">📂</div>Chọn loại form cần điền</div>
+      <div class="info">ℹ️ Chọn loại giấy tờ bạn cần điền — hệ thống sẽ tự ghép thông tin phù hợp</div>
+      <div class="grid2">
+        <div class="field span2">
+          <label>Loại form</label>
+          <select id="form-type" onchange="onFormTypeChange()">
+            <option value="">-- Chọn loại form --</option>
+            <option value="so_yeu_ly_lich">Sơ yếu lý lịch</option>
+            <option value="don_xin_viec">Đơn xin việc</option>
+            <option value="khai_sinh">Khai sinh / Hộ tịch</option>
+            <option value="ho_khau">Hộ khẩu / Cư trú</option>
+            <option value="ngan_hang">Mở tài khoản ngân hàng</option>
+            <option value="custom">Form khác (tùy chỉnh)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="mapping-card" class="card" style="display:none">
+      <div class="card-title"><div class="ct-icon">🔗</div>Thông tin sẽ được điền</div>
+      <table class="m-table">
+        <thead><tr><th>Trường</th><th>Nội dung</th><th>Trạng thái</th></tr></thead>
+        <tbody id="m-body"></tbody>
+      </table>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="doFill()">⚡ Xác nhận điền</button>
+      </div>
+    </div>
+
+    <div id="fill-done" class="card" style="display:none">
+      <div class="success-box">
+        <span style="font-size:30px">🎉</span>
+        <div>
+          <div style="font-weight:700;color:var(--green);font-size:15px">Đã điền xong!</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px">Chuyển sang tab Xuất File để tải về</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="goTab('export')">📤 Xuất File →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== EXPORT ===== -->
+  <div id="tab-export" class="panel">
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">📤</div>Xuất form đã điền</div>
+
+      <div id="exp-empty" class="empty">
+        <div class="empty-ico">📄</div>
+        <div>Chưa có form nào được điền.<br>Hãy qua tab Điền Form trước!</div>
+      </div>
+
+      <div id="exp-ready" style="display:none">
+        <div style="display:flex;align-items:center;gap:12px;padding:14px;background:var(--card2);border-radius:10px;margin-bottom:16px;">
+          <span style="font-size:28px">📋</span>
+          <div style="flex:1">
+            <div style="font-weight:600" id="exp-title">Form chưa chọn</div>
+            <div style="font-size:11px;color:var(--muted)" id="exp-sub"></div>
+          </div>
+          <span class="tag tag-green">✓ Sẵn sàng</span>
+        </div>
+
+        <div class="exp-grid">
+          <button class="exp-btn" onclick="exportPDF()"><span>📄</span><span>Xuất PDF</span></button>
+          <button class="exp-btn" onclick="exportTXT()"><span>📝</span><span>Xuất TXT</span></button>
+          <button class="exp-btn" onclick="printOut()"><span>🖨️</span><span>In ra giấy</span></button>
+        </div>
+
+        <div class="div"></div>
+        <div style="font-weight:600;font-size:13px;margin-bottom:12px">👁 Xem trước nội dung</div>
+        <div id="prev-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GUIDE ===== -->
+  <div id="tab-guide" class="panel">
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">🚀</div>Cách sử dụng</div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
+          <div>
+            <div style="font-weight:600;margin-bottom:3px">Tạo hồ sơ cá nhân</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.6">Vào tab Hồ Sơ → nhập thông tin cá nhân → bấm Lưu. Có thể lưu nhiều hồ sơ cho các thành viên khác nhau.</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
+          <div>
+            <div style="font-weight:600;margin-bottom:3px">Chọn loại form</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.6">Vào tab Điền Form → chọn hồ sơ → chọn loại giấy tờ cần điền → hệ thống tự ghép thông tin.</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
+          <div>
+            <div style="font-weight:600;margin-bottom:3px">Xuất file</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.6">Vào tab Xuất File → chọn Xuất PDF, Xuất TXT hoặc In ra giấy.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">🔒</div>Bảo mật & Quyền riêng tư</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.8">
+        ✅ Dữ liệu lưu <strong style="color:var(--text)">trên thiết bị của bạn</strong> — không gửi lên server<br>
+        ✅ Không cần đăng nhập, không cần tài khoản<br>
+        ✅ Xoá cache trình duyệt = xoá toàn bộ dữ liệu<br>
+        ✅ Không quảng cáo, hoàn toàn miễn phí
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="ct-icon">📅</div>Sắp ra mắt</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.8">
+        🔜 Quét CCCD bằng camera (OCR tự động)<br>
+        🔜 Điền trực tiếp vào file PDF gốc<br>
+        🔜 Lưu trữ trên cloud (đồng bộ nhiều thiết bị)<br>
+        🔜 Chia sẻ hồ sơ qua QR code
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+// =====================
+// DATA
+// =====================
+const PROFILE_FIELDS = [
+  { id:'f-name',   key:'name',     label:'Họ và tên' },
+  { id:'f-cccd',   key:'cccd',     label:'Số CCCD/CMND' },
+  { id:'f-dob',    key:'dob',      label:'Ngày sinh' },
+  { id:'f-gender', key:'gender',   label:'Giới tính' },
+  { id:'f-nation', key:'nation',   label:'Quốc tịch' },
+  { id:'f-ethnic', key:'ethnic',   label:'Dân tộc' },
+  { id:'f-pob',    key:'pob',      label:'Nơi sinh' },
+  { id:'f-phone',  key:'phone',    label:'Số điện thoại' },
+  { id:'f-addr',   key:'addr',     label:'Địa chỉ thường trú' },
+  { id:'f-idate',  key:'idate',    label:'Ngày cấp CCCD' },
+  { id:'f-iplace', key:'iplace',   label:'Nơi cấp' },
+  { id:'f-job',    key:'job',      label:'Nghề nghiệp' },
+  { id:'f-email',  key:'email',    label:'Email' },
+];
+
+const FORM_CONFIGS = {
+  so_yeu_ly_lich: {
+    label: 'Sơ yếu lý lịch',
+    fields: ['name','dob','gender','nation','ethnic','pob','addr','phone','email','job','cccd','idate','iplace']
+  },
+  don_xin_viec: {
+    label: 'Đơn xin việc',
+    fields: ['name','dob','gender','phone','email','addr','job','cccd']
+  },
+  khai_sinh: {
+    label: 'Khai sinh / Hộ tịch',
+    fields: ['name','dob','gender','nation','ethnic','pob','addr','cccd']
+  },
+  ho_khau: {
+    label: 'Hộ khẩu / Cư trú',
+    fields: ['name','dob','gender','nation','ethnic','addr','cccd','idate','iplace']
+  },
+  ngan_hang: {
+    label: 'Mở tài khoản ngân hàng',
+    fields: ['name','dob','gender','phone','email','addr','cccd','idate','iplace','job']
+  },
+  custom: {
+    label: 'Form tùy chỉnh',
+    fields: ['name','dob','gender','nation','ethnic','pob','addr','phone','email','job','cccd','idate','iplace']
+  }
+};
+
+let profiles = JSON.parse(localStorage.getItem('ff3_profiles') || '[]');
+let selProfileId = null;
+let filledResult = null;
+
+// =====================
+// HELPERS
+// =====================
+const g = id => document.getElementById(id);
+
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = 't-item';
+  const c = {success:'var(--green)',danger:'var(--red)',warning:'var(--yellow)',info:'var(--accent)'};
+  el.style.borderLeftColor = c[type]||c.info;
+  el.textContent = msg;
+  g('toast').appendChild(el);
+  setTimeout(()=>el.remove(), 3500);
+}
+
+function gid() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+
+function fmtDate(d) {
+  if (!d) return '';
+  const p = d.split('-');
+  return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : d;
+}
+
+function getVal(profile, key) {
+  const v = profile[key] || '';
+  return (key==='dob'||key==='idate') ? fmtDate(v) : v;
+}
+
+// =====================
+// TABS
+// =====================
+function goTab(tab) {
+  const tabs = ['profile','fill','export','guide'];
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', tabs[i]===tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  g('tab-'+tab).classList.add('active');
+  if (tab==='fill') renderFillList();
+  if (tab==='export') renderExport();
+}
+
+// =====================
+// PROFILES
+// =====================
+function saveProfile() {
+  const name = g('f-name').value.trim();
+  const cccd = g('f-cccd').value.trim();
+  if (!name || !cccd) { toast('⚠️ Cần nhập Họ tên và Số CCCD!', 'danger'); return; }
+
+  const p = { id: gid() };
+  PROFILE_FIELDS.forEach(f => p[f.key] = g(f.id).value);
+  profiles.push(p);
+  localStorage.setItem('ff3_profiles', JSON.stringify(profiles));
+  toast('✅ Đã lưu hồ sơ: ' + name, 'success');
+  clearForm();
+  renderProfileList();
+}
+
+function clearForm() {
+  PROFILE_FIELDS.forEach(f => g(f.id).value = f.key==='nation' ? 'Việt Nam' : '');
+}
+
+function deleteProfile(id, e) {
+  e.stopPropagation();
+  if (!confirm('Xoá hồ sơ này?')) return;
+  profiles = profiles.filter(p=>p.id!==id);
+  if (selProfileId===id) selProfileId=null;
+  localStorage.setItem('ff3_profiles', JSON.stringify(profiles));
+  toast('🗑 Đã xoá hồ sơ','danger');
+  renderProfileList();
+}
+
+function editProfile(id, e) {
+  e.stopPropagation();
+  const p = profiles.find(x=>x.id===id);
+  if (!p) return;
+  PROFILE_FIELDS.forEach(f => g(f.id).value = p[f.key]||'');
+  profiles = profiles.filter(x=>x.id!==id);
+  localStorage.setItem('ff3_profiles', JSON.stringify(profiles));
+  goTab('profile');
+  window.scrollTo(0,0);
+  toast('✏️ Đang chỉnh sửa – bấm Lưu khi xong','info');
+}
+
+function renderProfileList() {
+  const el = g('p-list');
+  if (!profiles.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-ico">👤</div>Chưa có hồ sơ nào.<br>Điền form trên và bấm Lưu!</div>`;
+    return;
+  }
+  el.innerHTML = profiles.map(p=>`
+    <div class="p-item">
+      <div class="p-av">${p.name?p.name[0].toUpperCase():'?'}</div>
+      <div style="flex:1">
+        <div class="p-name">${p.name}</div>
+        <div class="p-sub">${p.cccd||''} · ${fmtDate(p.dob)||'Chưa có ngày sinh'}</div>
+      </div>
+      <div class="p-acts">
+        <button class="btn btn-ghost" onclick="editProfile('${p.id}',event)" title="Sửa">✏️</button>
+        <button class="btn btn-ghost" onclick="deleteProfile('${p.id}',event)" title="Xoá">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+// =====================
+// FILL
+// =====================
+function renderFillList() {
+  const el = g('fill-list');
+  if (!profiles.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-ico">👤</div>Chưa có hồ sơ. Tạo hồ sơ ở tab đầu tiên!</div>`;
+    return;
+  }
+  el.innerHTML = profiles.map(p=>`
+    <div class="p-item ${selProfileId===p.id?'sel':''}" onclick="selProfile('${p.id}')">
+      <div class="p-av">${p.name?p.name[0].toUpperCase():'?'}</div>
+      <div style="flex:1">
+        <div class="p-name">${p.name}</div>
+        <div class="p-sub">${p.job||'Chưa có nghề nghiệp'}</div>
+      </div>
+      ${selProfileId===p.id
+        ? '<span class="tag tag-green">✓ Đang chọn</span>'
+        : '<span style="font-size:11px;color:var(--muted)">Bấm chọn</span>'}
+    </div>`).join('');
+}
+
+function selProfile(id) {
+  selProfileId = id;
+  renderFillList();
+  toast('👤 Đã chọn hồ sơ','success');
+  const ft = g('form-type').value;
+  if (ft) showMapping(ft);
+}
+
+function onFormTypeChange() {
+  const ft = g('form-type').value;
+  if (!ft) { g('mapping-card').style.display='none'; return; }
+  if (!selProfileId) { toast('⚠️ Chọn hồ sơ trước!','danger'); g('form-type').value=''; return; }
+  showMapping(ft);
+}
+
+function showMapping(ft) {
+  const cfg = FORM_CONFIGS[ft];
+  const profile = profiles.find(p=>p.id===selProfileId);
+  const tbody = g('m-body');
+
+  const fieldMap = {};
+  PROFILE_FIELDS.forEach(f => fieldMap[f.key]=f.label);
+
+  tbody.innerHTML = cfg.fields.map(key=>{
+    const val = getVal(profile, key);
+    return `<tr>
+      <td>${fieldMap[key]||key}</td>
+      <td class="${val?'val-ok':'val-no'}">${val||'—'}</td>
+      <td>${val
+        ? '<span class="tag tag-green">✓ Có</span>'
+        : '<span class="tag tag-yellow">⚠ Trống</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  g('mapping-card').style.display='block';
+  g('fill-done').style.display='none';
+}
+
+function doFill() {
+  if (!selProfileId) { toast('⚠️ Chọn hồ sơ trước!','danger'); return; }
+  const ft = g('form-type').value;
+  if (!ft) { toast('⚠️ Chọn loại form trước!','danger'); return; }
+  const profile = profiles.find(p=>p.id===selProfileId);
+  filledResult = { profile, formType: ft, formLabel: FORM_CONFIGS[ft].label, fields: FORM_CONFIGS[ft].fields };
+  g('fill-done').style.display='block';
+  g('fill-done').scrollIntoView({behavior:'smooth'});
+  toast('⚡ Đã điền xong!','success');
+}
+
+// =====================
+// EXPORT
+// =====================
+function renderExport() {
+  if (!filledResult) {
+    g('exp-empty').style.display='block';
+    g('exp-ready').style.display='none';
+    return;
+  }
+  g('exp-empty').style.display='none';
+  g('exp-ready').style.display='block';
+
+  const { profile, formLabel, fields } = filledResult;
+  const fieldMap = {};
+  PROFILE_FIELDS.forEach(f => fieldMap[f.key]=f.label);
+
+  g('exp-title').textContent = formLabel;
+  g('exp-sub').textContent = `Hồ sơ: ${profile.name} · ${fields.length} trường`;
+
+  g('prev-box').innerHTML = fields.map(key=>{
+    const val = getVal(profile, key);
+    return `<div class="pr">
+      <span class="pr-k">${fieldMap[key]||key}</span>
+      <span class="pr-v">${val||'<em style="color:var(--muted)">Trống</em>'}</span>
+    </div>`;
+  }).join('');
+}
+
+async function exportPDF() {
+  if (!filledResult) return;
+  const { profile, formLabel, fields } = filledResult;
+  const fieldMap = {};
+  PROFILE_FIELDS.forEach(f => fieldMap[f.key]=f.label);
+
+  try {
+    const { PDFDocument, rgb, StandardFonts } = PDFLib;
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const page = doc.addPage([595,842]);
+    const { width, height } = page.getSize();
+
+    // Header
+    page.drawRectangle({x:0,y:height-70,width,height:70,color:rgb(0.05,0.08,0.16)});
+    const safeLabel = formLabel.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x00-\x7F]/g,'?').toUpperCase();
+    page.drawText(safeLabel, {x:36,y:height-34,size:16,font:bold,color:rgb(0.31,0.56,0.97)});
+    page.drawText('FormFill AI v3.0', {x:36,y:height-52,size:10,font,color:rgb(0.42,0.45,0.58)});
+    page.drawText(new Date().toLocaleDateString('en-GB'), {x:width-100,y:height-44,size:10,font,color:rgb(0.42,0.45,0.58)});
+
+    let y = height - 94;
+    fields.forEach((key,i)=>{
+      const label = (fieldMap[key]||key).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x00-\x7F]/g,'?');
+      const val = getVal(profile,key);
+      const safeVal = val.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x00-\x7F]/g,'?');
+
+      if (i%2===0) page.drawRectangle({x:32,y:y-5,width:width-64,height:22,color:rgb(0.08,0.10,0.16)});
+
+      page.drawText(label+':', {x:40,y,size:10,font,color:rgb(0.42,0.45,0.58)});
+      page.drawText(safeVal||'................................', {
+        x:230,y,size:10,
+        font: safeVal?bold:font,
+        color: safeVal?rgb(1,1,1):rgb(0.35,0.38,0.5)
+      });
+      y -= 25;
+      if (y < 60) { y = height - 50; }
+    });
+
+    page.drawText('FormFill AI • Tao tu dong', {x:36,y:28,size:9,font,color:rgb(0.35,0.38,0.5)});
+
+    const bytes = await doc.save();
+    const blob = new Blob([bytes],{type:'application/pdf'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download='thong-tin-da-dien.pdf'; a.click();
+    URL.revokeObjectURL(url);
+    toast('✅ Đã xuất PDF!','success');
+  } catch(e) { toast('❌ Lỗi: '+e.message,'danger'); }
+}
+
+function exportTXT() {
+  if (!filledResult) return;
+  const { profile, formLabel, fields } = filledResult;
+  const fieldMap = {};
+  PROFILE_FIELDS.forEach(f => fieldMap[f.key]=f.label);
+
+  let txt = formLabel.toUpperCase()+'\n';
+  txt += '='.repeat(40)+'\n';
+  txt += 'Tao boi FormFill AI • '+new Date().toLocaleDateString('vi-VN')+'\n';
+  txt += '='.repeat(40)+'\n\n';
+  fields.forEach(key=>{
+    txt += `${fieldMap[key]||key}: ${getVal(profile,key)||'(trong)'}\n`;
+  });
+
+  const blob = new Blob([txt],{type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download='thong-tin.txt'; a.click();
+  URL.revokeObjectURL(url);
+  toast('✅ Đã xuất TXT!','success');
+}
+
+function printOut() {
+  if (!filledResult) return;
+  const { profile, formLabel, fields } = filledResult;
+  const fieldMap = {};
+  PROFILE_FIELDS.forEach(f => fieldMap[f.key]=f.label);
+
+  const w = window.open('','_blank');
+  w.document.write(`<html><head><title>${formLabel}</title>
+  <style>
+    body{font-family:Arial,sans-serif;padding:40px;max-width:620px;margin:auto}
+    h2{margin-bottom:4px}p.sub{color:#888;font-size:13px;margin-bottom:24px}
+    table{width:100%;border-collapse:collapse}
+    td{padding:10px 12px;border-bottom:1px solid #eee;font-size:14px}
+    td:first-child{color:#666;width:200px;font-size:12px}
+    td:last-child{font-weight:600}
+  </style></head><body>
+  <h2>${formLabel}</h2>
+  <p class="sub">Tao boi FormFill AI • ${new Date().toLocaleDateString('vi-VN')}</p>
+  <table>${fields.map(key=>`
+    <tr><td>${fieldMap[key]||key}</td><td>${getVal(profile,key)||'—'}</td></tr>
+  `).join('')}</table>
+  </body></html>`);
+  w.print();
+}
+
+// =====================
+// INIT
+// =====================
+renderProfileList();
+</script>
+</body>
+</html>
